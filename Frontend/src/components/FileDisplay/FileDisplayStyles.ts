@@ -55,6 +55,28 @@ export const Styles = StyleSheet.create({
     fontFamily: Fonts.text,
     fontSize: 12,
   },
+  RandomPlayContainer : {
+
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+
+    backgroundColor: Colors.drawerBackground,
+    paddingVertical: 8,
+    borderRadius: 8,
+
+  },
+  RandomPlayText : {
+    color: Colors.text,
+    fontFamily: Fonts.text,
+    fontSize: 16,
+  },
+  RandomPlayImage : {
+    width: 28,
+    height: 28,
+    objectFit: "contain",
+  },
   EmptyText: {
     color: Colors.text,
     fontFamily: Fonts.text,

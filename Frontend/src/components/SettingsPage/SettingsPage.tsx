@@ -1,20 +1,37 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useContext } from "react";
 import { AccessibilityInfo, Animated, Image, Platform, Pressable, SectionList, Text, View, useAnimatedValue } from "react-native";
 import { Paths } from "expo-file-system";
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GetMusicQueues, ResetMusicFolder } from "@services/FileManager";
+import { GetFileSystemMap, ResetMusicFolder } from "@services/FileManager";
 import { logError, logEvent } from "@services/AppLogger";
 import { Styles } from "./SettingsStyles";
+import { FilterMusicName } from "@services/NameFilter";
+import { MusicPlayerContext } from "@app/_layout";
 
 function ReadQueueSections() {
-  const Sections = Object.entries(GetMusicQueues()).map(([FolderURI, Tracks]) => ({
-    key: FolderURI,
-    Name: Paths.basename(FolderURI) || FolderURI,
-    TotalPoints: Tracks.reduce((Total, Track) => Total + Track.Points, 0),
-    data: Tracks,
-  }));
+  const Sections = Object.entries(GetFileSystemMap()).map( ([FolderURI, Tracks]) => {
+    
+    const Points = Tracks.reduce((Total, CurrentTrack) => {
+      
+      if (CurrentTrack.Points == -1) return Total;
+
+      return Total + CurrentTrack.Points;
+
+    }
+    , 0);
+  
+
+    return {
+      key: FolderURI,
+      Name: Paths.basename(FolderURI) || FolderURI,
+      TotalPoints: Points,
+      data: Tracks.filter(Item => Item.Points >= 0)
+    }
+
+  }).filter((Item => Item.TotalPoints != 0));
+
   logEvent('settings.queueSectionsLoaded', { folderCount: Sections.length });
   return Sections;
 }
@@ -27,12 +44,20 @@ export default function SettingsPage() {
   const ToastOpacity = useAnimatedValue(0);
   const { bottom: BottomInset } = useSafeAreaInsets();
 
+  const Context = useContext(MusicPlayerContext);
+  if (Context === undefined) {
+    throw new Error("Invalid usage of MusicPlayerContext");
+  }
+
+  const { Track, StopTrack } = Context;
+
+
   useFocusEffect(useCallback(() => {
     SetToast(null);
     SetQueueSections(null);
   }, []));
 
-  useEffect(() => {
+  useEffect(() => { // Toast Fade in/out logic
     if (!Toast) {
       ToastOpacity.setValue(0);
       return;
@@ -60,7 +85,11 @@ export default function SettingsPage() {
     try {
       ResetMusicFolder();
       if (QueuesExpanded) SetQueueSections([]);
+      if (Track) StopTrack();
+      
       SetToast({ Message: "Music folder and queues cleared." });
+      
+
     } catch (ResetError) {
       logError('folder.reset.failed', ResetError);
       SetQueueSections(null);
@@ -166,10 +195,7 @@ export default function SettingsPage() {
           renderItem={({ item: Track }) => (
             <View style={Styles.QueueTrack}>
               <Text style={Styles.QueueTrackName}>
-                {(Paths.basename(Track.URI) || Track.URI)
-                  .replace(/_/g, " ")
-                  .replace(/\s*\([^()]*\)/g, "")
-                  .replace(/\.mp3$/i, "")}
+                {FilterMusicName(Paths.basename(Track.URI) || Track.URI)}
               </Text>
               <Text style={Styles.QueuePoints}>{Track.Points} pts</Text>
             </View>

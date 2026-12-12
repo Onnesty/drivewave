@@ -1,60 +1,70 @@
-import { BackHandler, KeyboardAvoidingView, Platform, View, Text, ActivityIndicator, Image, Pressable } from 'react-native';
+import { Alert, BackHandler, KeyboardAvoidingView, Modal, Platform, Text, Image, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { useDrawerStatus } from 'expo-router/drawer';
 import { styles as Styles } from './AppStyles';
 import FileDisplay from '@components/FileDisplay/FileDisplay';
+import FileDisplaySkeleton from '@components/FileDisplay/FileDisplaySkeleton';
 import TrackPlayer from '@components/TrackPlayer/TrackPlayer';
+import { MusicPlayerContext } from '@app/_layout';
 
-import { useEffectEvent, useRef, useCallback, useState, useEffect } from 'react';
+import { useEffectEvent, useRef, useCallback, useState, useEffect, useContext } from 'react';
 
 import {
-  GetMusicFolder,
   ChooseMusicFolder,
-  FilterMusicFolder,
-  UpdateMusicQueue,
-  IncrementToMusicQueue,
-  GetNextMusicFromMusicQueue,
+  IncrementToMusicPoints,
+  GetNextMusic,
+  GetRootMusicFolder,
+  GetFolderContents,
+  AddToFolder,
+  DeleteFromMap,
 } from '@services/FileManager';
 
 import { Directory, File } from 'expo-file-system';
-
-import { useMusicPlayer } from '@services/AudioManager';
 import { logError, logEvent } from '@services/AppLogger';
 
 export default function App() {
   
-  const [FolderPath, SetFolderPath] = useState<Directory[] | null | undefined>(undefined);
-  const MusicFolder = FolderPath?.[FolderPath.length - 1];
-  const CanGoBackInFolders = (FolderPath?.length ?? 0) > 1;
+  const [FolderPathURIs, SetFolderPathURIs] = useState<string[] | null | undefined>(undefined);
+  const MusicFolderURI = FolderPathURIs?.[FolderPathURIs.length - 1]; // Current Folder
+  const CanGoBackInFolders = (FolderPathURIs?.length ?? 0) > 1;
   const DrawerStatus = useDrawerStatus();
-
-  const PlaybackFolderURI = useRef<string | null>(null);
+  
+  const TrackFolderURI = useRef<string | null>(null) 
+  // Stores the Folder of the Current Track so that the user can explore and have autoplay, since exploring would mean the Music Folder changing
 
   const [SearchQuery, SetSearchQuery] = useState("");
   
   const [FolderEntries, SetFolderEntries] = useState<(Directory|File)[]>([]);
-  
-  const { Track, Status, StopTrack, PlayTrack, TogglePlayback, SeekBy } = useMusicPlayer();
+  const [FileToDelete, SetFileToDelete] = useState<File | null>(null);
 
-  useFocusEffect(useCallback(() => {
+  const Context = useContext(MusicPlayerContext);
+  if (Context === undefined) {
+      throw new Error("Invalid usage of MusicPlayerContext");
+  }
+
+  const { Track, Status, StopTrack, PlayTrack, TogglePlayback, SeekBy } = Context;
+  
+
+  useFocusEffect(useCallback(() => { // Used to load the folders in FolderPathURIs upon load to define the Music Folder
     try {
-      const Folder = GetMusicFolder();
-      SetFolderPath((Path) => {
-        if (!Folder) return null;
-        return Path?.[0]?.uri === Folder.uri ? Path : [Folder];
+      const RootFolderURI = GetRootMusicFolder();
+      SetFolderPathURIs((Path) => {
+        if (!RootFolderURI) return null;
+        return Path?.[0] === RootFolderURI ? Path : [RootFolderURI];
       });
     } catch (RestoreError) {
       logError('folder.restore.failed', RestoreError);
-      SetFolderPath(null);
+      SetFolderPathURIs(null);
     }
   }, []));
 
+
   
-  useEffect(() => {
+  useEffect(() => { // Runs if MusicFolderURI is changed
     
     try {
-      SetFolderEntries(MusicFolder ? FilterMusicFolder(MusicFolder) : []);
+      SetFolderEntries(MusicFolderURI ?  GetFolderContents(MusicFolderURI): []);
 
     } catch (ListError) {
       SetFolderEntries([]);
@@ -62,16 +72,19 @@ export default function App() {
 
     }
     
-  }, [MusicFolder]);
+  }, [MusicFolderURI]);
 
 
   const HandleChooseFolder = async () => {
     try {
+
+      SetFolderPathURIs(undefined);
       const Folder = await ChooseMusicFolder();
-      SetFolderPath([Folder]);
+      SetFolderPathURIs([Folder]);
       
     } catch (SelectionError) {
       logError('folder.picker.incomplete', SelectionError);
+      SetFolderPathURIs(null);  // Set to null to toggle the select folder screen
     }
   }
 
@@ -79,14 +92,12 @@ export default function App() {
     if (Item instanceof Directory) {
       logEvent('folder.enter');
 
-      SetFolderPath((Path) => Path ? [...Path, Item] : Path);
+      SetFolderPathURIs((Path) => Path ? [...Path, Item.uri] : Path);
       
-    } else if (MusicFolder) {
+    } else if (MusicFolderURI) {
       logEvent('library.trackSelected');
-      
-      UpdateMusicQueue(MusicFolder.uri, FolderEntries);
-      
-      PlaybackFolderURI.current = MusicFolder.uri;
+           
+      TrackFolderURI.current = MusicFolderURI;
 
       PlayTrack(Item);
       
@@ -98,20 +109,69 @@ export default function App() {
     SetSearchQuery(Query);
   };
 
+  const CloseDeleteModal = () => SetFileToDelete(null);
+
+  const HandleDelete = () => {
+    if (!FileToDelete) return;
+
+    CloseDeleteModal();
+    try {
+
+      logEvent("track.delete");
+      
+      if (!FileToDelete.exists || !MusicFolderURI) return;
+
+      FileToDelete.delete();
+      DeleteFromMap(MusicFolderURI, FileToDelete.uri);
+      
+
+      SetFolderEntries((Entries) => 
+        Entries.filter((Entry) => Entry.uri !== FileToDelete.uri)
+      )
+        
+      // If the current File being played is the deleted file 
+      if (Track && Track.uri === FileToDelete.uri) StopTrack();
+
+    } catch (DeleteError) {
+      logError('track.delete.failed', DeleteError);
+      Alert.alert('Could not complete deletion');
+    }
+  };
+
   const PlayNextTrack = () => {
-    const FolderURI = PlaybackFolderURI.current;
+    const FolderURI = TrackFolderURI.current;
 
     if (!Track || !FolderURI) return;
 
     logEvent('playback.nextTrack');
-    IncrementToMusicQueue(FolderURI, Track.uri);
+    IncrementToMusicPoints(FolderURI, Track.uri);
 
-    const NextTrack = GetNextMusicFromMusicQueue(FolderURI);
+    const NextTrack = GetNextMusic(FolderURI);
 
     if (NextTrack) {
       PlayTrack(NextTrack);
     }
   };
+  
+  const HandleRandomPlay = () => {
+    logEvent('music.randomplay');
+
+    if (!MusicFolderURI) return;
+
+
+    if (Track && TrackFolderURI.current) {
+      IncrementToMusicPoints(TrackFolderURI.current, Track.uri);
+    }
+
+    const FolderURI = MusicFolderURI; // Current Folder, there could be another track playing from another folder
+
+    const NextTrack = GetNextMusic(FolderURI);
+
+    if (NextTrack) {
+      HandleEntrySelect(NextTrack);
+    }
+  }
+
 
   const PlayNextAfterFinish = useEffectEvent(PlayNextTrack);
 
@@ -127,13 +187,14 @@ export default function App() {
 
     const Subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       logEvent('folder.back');
-      SetFolderPath((Path) => Path && Path.length > 1 ? Path.slice(0, -1) : Path);
+      SetFolderPathURIs((Path) => Path && Path.length > 1 ? Path.slice(0, -1) : Path);
       return true;
     });
 
     return () => Subscription.remove();
   }, [CanGoBackInFolders, DrawerStatus]));
-
+  
+ 
   
   return (
     <KeyboardAvoidingView
@@ -144,29 +205,19 @@ export default function App() {
         
 
         {
-          FolderPath === undefined ? 
-          ( 
-            <View>
-              
-              <ActivityIndicator
-                  size="large"
-                  color="#888888"
-                  animating={true}
-              />
-              <Text style = {Styles.DefaultText}> Loading Music Folder... </Text>
-
-            </View>
-            
-          ) 
+          FolderPathURIs === undefined ? 
+          <FileDisplaySkeleton />
           :
           (
-            FolderPath?.length ?
+            FolderPathURIs?.length ?
               (<FileDisplay
-                entries={FolderEntries}
-                folderPath={FolderPath}
-                searchQuery={SearchQuery}
-                onSearchChange={HandleSearchChange}
-                onEntrySelect={HandleEntrySelect}
+                Entries={FolderEntries}
+                FolderPath={FolderPathURIs}
+                SearchQuery={SearchQuery}
+                OnSearchChange={HandleSearchChange}
+                OnEntrySelect = {HandleEntrySelect}
+                OnDelete={SetFileToDelete}
+                OnRandomPlay={HandleRandomPlay}
               />)
             :
               (<Pressable style = {Styles.SelectFolderContainer} onPress = {HandleChooseFolder}>
@@ -191,6 +242,31 @@ export default function App() {
 
         
 
+        <Modal
+          visible={FileToDelete !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={CloseDeleteModal}
+        >
+          <View style={Styles.DeleteModalOverlay}>
+            <View style={Styles.DeleteModalCard} accessibilityViewIsModal>
+              <Text accessibilityRole="header" style={Styles.DeleteModalTitle}>
+                {`Delete File ?`}
+              </Text>
+              <Text style={Styles.DeleteModalMessage}>
+                {FileToDelete?.name} will be permanently deleted from this device.
+              </Text>
+              <View style={Styles.DeleteModalActions}>
+                <Pressable accessibilityRole="button" style={Styles.DeleteModalButton} onPress={CloseDeleteModal}>
+                  <Text style={Styles.DeleteModalButtonText}>Cancel</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" style={Styles.DeleteModalButton} onPress={HandleDelete}>
+                  <Text style={[Styles.DeleteModalButtonText, Styles.DeleteModalConfirmText]}>Delete</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </SafeAreaView>
     </KeyboardAvoidingView>
   );

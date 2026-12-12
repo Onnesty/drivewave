@@ -11,7 +11,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Colors, Fonts } from '@theme/Theme';
 import { logError, logEvent } from '@services/AppLogger';
-import { useEffect } from 'react';
+  
+import { 
+  useEffect,
+  createContext,
+} from 'react';
 
 import { useFonts } from 'expo-font';
 import { Outfit_800ExtraBold } from '@expo-google-fonts/outfit/800ExtraBold';
@@ -20,6 +24,8 @@ import { Onest_800ExtraBold } from '@expo-google-fonts/onest/800ExtraBold';
 import { Image, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { LogBox } from 'react-native';
+import { useMusicPlayer, type MusicPlayerContextStruct } from '@services/AudioManager';
+
 
 // Hides all yellow warnings and red error banners on the device screen for Expo Go
 LogBox.ignoreAllLogs(true);
@@ -27,6 +33,8 @@ LogBox.ignoreAllLogs(true);
 void SplashScreen.preventAutoHideAsync();
 
 const drawerLogo = require('@assets/Images/Logo.png');
+
+
 
 function screenOptionsWithIcon(title: string, icon: ImageSourcePropType): DrawerNavigationOptions {
   return {
@@ -40,6 +48,8 @@ function screenOptionsWithIcon(title: string, icon: ImageSourcePropType): Drawer
     
   };
 }
+
+export const MusicPlayerContext = createContext<MusicPlayerContextStruct | undefined>(undefined);
 
 export default function RootLayout() {
   const pathname = usePathname();
@@ -62,13 +72,22 @@ export default function RootLayout() {
     logEvent('navigation.screenChanged', { pathname });
   }, [pathname]);
 
+  
+  const MusicPlayer = useMusicPlayer();
+
+  
+
+
   if (!fontsLoaded) return null;
 
 
+  
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="light" />
-      <Drawer
+
+      <MusicPlayerContext.Provider value={MusicPlayer}>
+        <Drawer
         drawerContent={(props) => (
           <DrawerContentScrollView {...props}>
             <View
@@ -111,6 +130,8 @@ export default function RootLayout() {
           drawerItemStyle: { borderRadius: 12 },
           drawerType: "front",
           overlayColor: Colors.drawerOverlay,
+          swipeEdgeWidth: 100,
+          swipeMinDistance: 90,
         }}
       >
         <Drawer.Screen
@@ -130,6 +151,8 @@ export default function RootLayout() {
 
 
       </Drawer>
+      </MusicPlayerContext.Provider>
+      
     </GestureHandlerRootView>
   );
 }

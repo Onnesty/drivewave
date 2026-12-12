@@ -3,193 +3,237 @@ import { ENABLE_APP_LOGGING, logEvent } from './AppLogger';
 import { AllowedMusicExtensions } from './NameFilter';
 
 
-const AssignedMusicFolder = new File(Paths.document, "MusicFolderURI.txt");
 
-const MusicQueues = new File(Paths.document, "MusicFolderQueues.json");
+const FileSystemMap = new File(Paths.document, "MusicFolderQueues.json");
 
-interface Track {
+const RootFolderFile = new File(Paths.document, "RootMusicFolder");
+
+interface FileSystemContent {
     URI: string;
     Points: number; 
 }
 
-type QueueObject = Record<string, Track[]>;
+type FileSystemMapStruct = Record<string, FileSystemContent[]>;
 
+function FolderContentLogger(Folder : Directory, Map: FileSystemMapStruct) : void {
 
-export async function ChooseMusicFolder() : Promise<Directory> {
-    logEvent('folder.picker.open');
-
-    const Folder = await Directory.pickDirectoryAsync();
-
-    if (!AssignedMusicFolder.exists) AssignedMusicFolder.create();
-    AssignedMusicFolder.writeSync(Folder.uri);
-    logEvent('folder.picker.saved');
-
-    return Folder;
-
-}
-
-export function GetMusicFolder() : Directory | null {
-    logEvent('folder.restore');
-
-    if (!AssignedMusicFolder.exists) return null;
-
-    const Uri = AssignedMusicFolder.textSync().trim();
-    if (!Uri) return null;
-
-    const Folder = new Directory(Uri);
-    return Folder.exists ? Folder : null;
-
-}
-
-export function ResetMusicFolder(): void {
-    logEvent('folder.reset');
-    if (MusicQueues.exists) MusicQueues.delete();
-    if (AssignedMusicFolder.exists) AssignedMusicFolder.delete();
-}
-
-export function FilterMusicFolder(Folder : Directory) : (File| Directory)[] {
     const ScanStart = ENABLE_APP_LOGGING ? performance.now() : 0;
-    const Entries = Folder.list();
+    const Files = Folder.list();
     const FilterStart = ENABLE_APP_LOGGING ? performance.now() : 0;
-    const MusicEntries = Entries.filter(
-        (Entry) => {
-            if (Entry instanceof Directory) return true;
 
-            const Name = Entry.name.toLowerCase();
+    const Entries : FileSystemContent[] = [];  
+    const Subfolders: Directory[] = [];
 
-            return [...AllowedMusicExtensions].some((Extension) => Name.endsWith(`.${Extension}`));
+    Files.forEach(Item => {
+
+
+        if (Item instanceof Directory) {
+            Subfolders.push(Item);
+
+            Entries.push({URI : Item.uri, Points: -1});
+
+        } else if (Item instanceof File) {
+
+            const Name = Item.name.toLowerCase();
+
+            const DotIndex = Name.lastIndexOf('.');
+            const HasMusicExtension = DotIndex > 0 &&
+            AllowedMusicExtensions.has(Name.slice(DotIndex + 1).toLowerCase());
+
+            if ( HasMusicExtension ) {
+                Entries.push({URI: Item.uri, Points: 0});
+            }
+
         }
-    );
+        
+    });
 
     if (ENABLE_APP_LOGGING) {
         const ScanEnd = performance.now();
         logEvent('folder.scan.completed', {
-            scannedEntries: Entries.length,
-            matchingEntries: MusicEntries.length,
+            scannedEntries: Files.length,
+            matchingEntries: Entries.length,
             listMs: Math.round(FilterStart - ScanStart),
             filterMs: Math.round(ScanEnd - FilterStart),
         });
     }
 
-    return MusicEntries;
+    for (const Subfolder of Subfolders) {
+        FolderContentLogger(Subfolder, Map);
+    }
+
+    logEvent('queue.sync', { folderEntries: Entries.length });
+    Map[Folder.uri] = Entries;
+
+
+    
 }
 
-export function GetMusicQueues() : QueueObject {
+export async function ChooseMusicFolder() : Promise<string> { 
+    
+    logEvent('folder.picker.open');
+
+    if (!FileSystemMap.exists) FileSystemMap.create();
+    
+    const SelectedFolder = await Directory.pickDirectoryAsync();
+
+    const Map = GetFileSystemMap();
+
+    FolderContentLogger(SelectedFolder, Map);
+
+    SaveFileSystemMap(Map);
+
+    if (!RootFolderFile.exists) {
+        RootFolderFile.create();
+        
+    }
+
+    await RootFolderFile.write(SelectedFolder.uri);
+    logEvent('folder.picker.saved');
+
+    
+    return SelectedFolder.uri;
+
+}
+
+export function GetFolderContents(FolderURI : string) : (Directory | File)[] {
+    const LoadStart = ENABLE_APP_LOGGING ? performance.now() : 0;
+    let Entries: FileSystemContent[] | undefined;
+
+    if (!FileSystemMap.exists) {
+        FileSystemMap.create();
+    } else {
+        Entries = GetFileSystemMap()[FolderURI];
+    }
+
+    const OutputArray = Entries?.map((Item) => {
+        if (Item.Points != -1) return new File(Item.URI);
+        return new Directory(Item.URI);
+    }) ?? [];
+
+    if (ENABLE_APP_LOGGING) {
+        logEvent('get.folder.contents', {
+            entryCount: OutputArray.length,
+            elapsedMs: Math.round((performance.now() - LoadStart) * 1000) / 1000,
+        });
+    }
+
+    return OutputArray;
+}
+
+export function GetRootMusicFolder() : string | null {
+    logEvent('folder.restore');
+    
+    if (!RootFolderFile.exists) return null;
+
+    return RootFolderFile.textSync();
+
+
+}
+
+export function GetFileSystemMap() : FileSystemMapStruct {
     logEvent('queue.read');
 
-    if (!MusicQueues.exists) return {};
+    if (!FileSystemMap.exists) return {};
     
-    const Text = MusicQueues.textSync().trim();
-    return Text ? (JSON.parse(Text) as QueueObject) : {};
+    const LogJSON = FileSystemMap.textSync().trim();
+    return LogJSON ? (JSON.parse(LogJSON) as FileSystemMapStruct) : {};
 }
 
-function SaveMusicQueues(Obj : QueueObject) : void {
-    const Text = JSON.stringify(Obj, null, 2);
+function SaveFileSystemMap(Map : FileSystemMapStruct) : void {
+    const LogJSON = JSON.stringify(Map, null, 2);
 
-    if (!MusicQueues.exists) MusicQueues.create();
-    MusicQueues.writeSync(Text);
+    if (!FileSystemMap.exists) FileSystemMap.create();
+    FileSystemMap.writeSync(LogJSON);
     logEvent('queue.saved');
 }
 
-export function UpdateMusicQueue(FolderURI: string, Entries: (File | Directory)[]): void {
-    logEvent('queue.sync', { folderEntries: Entries.length });
-    
-    const Queues = GetMusicQueues();
-    const SavedTracks = Queues[FolderURI];
-    const SavedTracksByURI = new Map(SavedTracks?.map(Track => [Track.URI, Track]));
-    const CurrentURIs = new Set(
-        Entries.filter((Entry) => Entry instanceof File).map(Entry => Entry.uri)
-    );
-    const CurrentTracks = Array.from(CurrentURIs, URI => SavedTracksByURI.get(URI) ?? { URI, Points: 0 });
-
-    if (SavedTracks?.length === CurrentTracks.length &&
-        CurrentTracks.every(Track => SavedTracksByURI.has(Track.URI))) return;
-
-    Queues[FolderURI] = CurrentTracks;
-    SaveMusicQueues(Queues);
+export function ResetMusicFolder(): void {
+    logEvent('folder.reset');
+    if (FileSystemMap.exists) FileSystemMap.delete();
+    if (RootFolderFile.exists) RootFolderFile.delete();
 }
 
-export function IncrementToMusicQueue( DirectoryName: string, FileURI : string) {
+
+export function IncrementToMusicPoints( FolderURI: string, FileURI : string) {
     logEvent('queue.incrementPoints');
     
-    const QueueObject = GetMusicQueues();
+    const Map = GetFileSystemMap();
     
-    if (QueueObject[DirectoryName] == undefined || QueueObject[DirectoryName] == null) return;
+    if (Map[FolderURI] == undefined || Map[FolderURI] == null) return;
 
-    const SelectedTrack = QueueObject[DirectoryName].find(Item => Item.URI === FileURI);
+    const MatchingEntry = Map[FolderURI].find(Entry => Entry.URI === FileURI);
 
-    if (SelectedTrack) {
-        SelectedTrack.Points++
-        SaveMusicQueues(QueueObject);
+    if (MatchingEntry) {
+        MatchingEntry.Points++;
+        SaveFileSystemMap(Map);
 
     }
 
 }
 
-export function AddToMusicQueue( DirectoryName: string, FileURI: string) {
+export function AddToFolder( FolderURI: string, FileURI: string) {
     logEvent('queue.addTrack');
     
-    const QueueObject = GetMusicQueues();
+    const Map = GetFileSystemMap();
     
-    if (QueueObject[DirectoryName] == undefined || QueueObject[DirectoryName] == null) return;
+    if (Map[FolderURI] == undefined || Map[FolderURI] == null) return;
 
-    const Index = QueueObject[DirectoryName].findIndex(Item => Item.URI === FileURI);
+    const MatchingEntry = Map[FolderURI].find(Entry => Entry.URI === FileURI);
     
-    if (Index != -1) return;
+    if (MatchingEntry) return;
 
-    QueueObject[DirectoryName].push({ URI: FileURI , Points: 0});
+    Map[FolderURI].push({ URI: FileURI , Points: 0});
 
-    SaveMusicQueues(QueueObject);
+    SaveFileSystemMap(Map);
 
 }
 
-export function RemoveFromMusicQueue( DirectoryName: string, FileURI : string) {
+export function DeleteFromMap( FolderURI: string, FileURI : string) {
     logEvent('queue.removeTrack');
     
-    const QueueObject = GetMusicQueues();
+    const Map = GetFileSystemMap();
     
-    if (QueueObject[DirectoryName] == undefined || QueueObject[DirectoryName] == null) return;
+    if (Map[FolderURI] == undefined || Map[FolderURI] == null) return false;
 
-    const Index = QueueObject[DirectoryName].findIndex(Item => Item.URI === FileURI);
+    const MatchingEntryIndex = Map[FolderURI].findIndex(Entry => Entry.URI === FileURI);
 
-    if (Index != -1) {
+    if (MatchingEntryIndex != -1) {
         
-        QueueObject[DirectoryName].splice(Index, 1);
-        SaveMusicQueues(QueueObject);
+        Map[FolderURI].splice(MatchingEntryIndex, 1);
+        SaveFileSystemMap(Map);
 
     }
-    
+
+
 }
 
-export function GetNextMusicFromMusicQueue( DirectoryName : string) : File | null {
+export function GetNextMusic( FolderURI : string) : File | null {
     logEvent('queue.selectNextTrack');
     
-    const QueueObject = GetMusicQueues();
+    const Map = GetFileSystemMap();
         
-    if (QueueObject[DirectoryName] == undefined || QueueObject[DirectoryName] == null || QueueObject[DirectoryName].length == 0) return null;
+    if (Map[FolderURI] == undefined || Map[FolderURI] == null || Map[FolderURI].length == 0) return null;
 
     
     let LowestPoints = Number.MAX_VALUE;
 
-    for (const TrackObj of QueueObject[DirectoryName]) {
-        LowestPoints = Math.min(LowestPoints, TrackObj.Points);
+    for (const LoggedEntry of Map[FolderURI]) {
+
+        if (LoggedEntry.Points == -1) continue; // Skip if the points is -1 since it means that it is a Directory
+
+        LowestPoints = Math.min(LowestPoints, LoggedEntry.Points);
     }
 
-    const ChosenMusicArray = QueueObject[DirectoryName].filter(Item => Item.Points === LowestPoints);
-    
-    const ArraySize = ChosenMusicArray.length;
+    const LowestPointEntries = Map[FolderURI].filter(Entry => Entry.Points === LowestPoints);
 
-    const RandomIndex = Math.floor(Math.random() * ArraySize)
+    const CandidateCount = LowestPointEntries.length;
 
-    return new File(ChosenMusicArray[RandomIndex].URI);
-}
+    if (CandidateCount === 0) return null;
 
-export function DeleteFile(URI : string) : boolean {
-    logEvent('file.delete');
+    const RandomIndex = Math.floor(Math.random() * CandidateCount)
 
-    
-    
-    return true;
+    return new File(LowestPointEntries[RandomIndex].URI);
 }
 
 

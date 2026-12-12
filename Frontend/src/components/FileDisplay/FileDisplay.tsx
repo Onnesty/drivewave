@@ -2,32 +2,48 @@ import { Directory, File } from 'expo-file-system';
 import { FlatList, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@theme/Theme';
 import { Styles } from './FileDisplayStyles';
+import { useState } from 'react';
 
 import { FilterMusicName } from '@services/NameFilter';
 
+
 interface FileDisplayProps {
-  entries: (Directory | File)[];
-  folderPath: readonly Directory[];
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-  onEntrySelect: (entry: Directory | File) => void;
+  Entries: (Directory | File)[];
+  FolderPath: readonly string[];
+  SearchQuery: string;
+  OnSearchChange: (query: string) => void;
+  OnEntrySelect: (entry: Directory | File) => void;
+  OnDelete : (FileObj : File) => void;
+  OnRandomPlay : () => void;
 }
 
 export default function FileDisplay({
-  entries: Entries,
-  folderPath: FolderPath,
-  searchQuery: SearchQuery,
-  onSearchChange: SetSearchQuery,
-  onEntrySelect: HandleEntrySelect,
+  Entries: Entries,
+  FolderPath: FolderPath,
+  SearchQuery: SearchQuery,
+  OnSearchChange,
+  OnEntrySelect,
+  OnDelete,
+  OnRandomPlay,
 }: FileDisplayProps) {
+  
+
   const FolderPathLabel = FolderPath
-    .map((Folder) => (Folder.name || Folder.uri).replace(/^primary:/i, ""))
+    .map((URI) => {
+      const Folder = new Directory(URI);
+      return ((Folder.name || Folder.uri).replace(/^primary:/i, ""))
+
+    })
     .filter(Boolean)
-    .join(" / ") || "Storage";
+    .join(" / ") || "Storage"
+
+  
   const Query = SearchQuery.trim().toLowerCase();
   const VisibleEntries = Query
     ? Entries.filter((Entry) => Entry.name.toLowerCase().includes(Query))
     : Entries;
+
+  const ShowPlayRandom = VisibleEntries.some((Entry) => Entry instanceof File);
 
   return (
     <FlatList
@@ -44,7 +60,7 @@ export default function FileDisplay({
             <TextInput
               style={Styles.SearchInput}
               value={SearchQuery}
-              onChangeText={SetSearchQuery}
+              onChangeText={OnSearchChange}
               placeholder="Search this folder"
               placeholderTextColor={Colors.muted}
               accessibilityLabel="Search this folder"
@@ -70,6 +86,12 @@ export default function FileDisplay({
               </Text>
             </ScrollView>
           </View>
+          <TouchableOpacity style = {[Styles.RandomPlayContainer, {display : (ShowPlayRandom ? "flex" : "none")}]}
+          onPress = {OnRandomPlay}
+          >
+            <Image style = {Styles.RandomPlayImage} source = {require("@assets/Images/Random.png")} tintColor={Colors.accent}></Image>
+            <Text style = {Styles.RandomPlayText}> Play Random </Text>      
+          </TouchableOpacity>
         </View>
       }
       ListEmptyComponent={
@@ -77,7 +99,7 @@ export default function FileDisplay({
       }
       renderItem={({ item: Item }) => (
         <View style={Styles.MusicFileContainer}>
-          <TouchableOpacity onPress={() => HandleEntrySelect(Item)} style={Styles.MusicFile}>
+          <TouchableOpacity onPress={() => OnEntrySelect(Item)} style={Styles.MusicFile}>
             <Image
               source={Item instanceof Directory
                 ? require("@assets/Images/MusicFolder.png")
@@ -89,7 +111,12 @@ export default function FileDisplay({
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={Styles.DeleteContainer}>
+          <TouchableOpacity
+            style={[Styles.DeleteContainer, { display: Item instanceof Directory ? "none" : "flex" }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${Item.name}`}
+            onPress={() => { if (Item instanceof File) OnDelete(Item); }}
+          >
             <Image
               source={require("@assets/Images/Delete.png")}
               style={Styles.DeleteImage}
