@@ -28,6 +28,10 @@ export function useMusicPlayer() {
       })
     }, [])
 
+    // TODO: Switch to useAudioPlaylist with the current track and one upcoming pick.
+    // Enable showNextTrack for lock-screen and notification controls. On each track
+    // change, update the previous track's points and queue the next least-played track.
+    // Use playlist.next() in the app and remove the existing didJustFinish autoplay handler.
     const Player = useAudioPlayer(null);
     const Status = useAudioPlayerStatus(Player);
     const [Track, SetTrack] = useState<File | null>(null);

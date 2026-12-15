@@ -20,6 +20,8 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "@react-native-google-signin/google-signin",
+      "expo-secure-store",
       [
         "expo-audio",
         {
@@ -34,8 +36,8 @@
           "imageWidth": 160,
           "resizeMode": "contain"
         }
-      ],
-      "@react-native-google-signin/google-signin"
+      ]
+      
     ],
     "extra": {
       "eas": {
