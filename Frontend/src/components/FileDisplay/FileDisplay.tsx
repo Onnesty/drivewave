@@ -2,7 +2,6 @@ import { Directory, File } from 'expo-file-system';
 import { FlatList, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Colors } from '@theme/Theme';
 import { Styles } from './FileDisplayStyles';
-import { useState } from 'react';
 
 import { FilterMusicName } from '@services/NameFilter';
 
@@ -54,7 +53,7 @@ export default function FileDisplay({
       ItemSeparatorComponent={() => <View style={Styles.ItemSeparator} />}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
-        <View>
+        <>
           <View style={Styles.SearchContainer}>
             <Image source={require("@assets/Images/Search.png")} style={Styles.SearchImage} tintColor={Colors.text} />
             <TextInput
@@ -92,7 +91,7 @@ export default function FileDisplay({
             <Image style = {Styles.RandomPlayImage} source = {require("@assets/Images/Random.png")} tintColor={Colors.accent}></Image>
             <Text style = {Styles.RandomPlayText}> Play Random </Text>      
           </TouchableOpacity>
-        </View>
+        </>
       }
       ListEmptyComponent={
         Query ? <Text style={Styles.EmptyText}>No matching files or folders</Text> : undefined

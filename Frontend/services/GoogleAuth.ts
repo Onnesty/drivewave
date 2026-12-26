@@ -1,4 +1,4 @@
-import { GoogleSignin } from "@react-native-google-signin/google-signin"
+import { GoogleSignin, isSuccessResponse } from "@react-native-google-signin/google-signin"
 import { logEvent, logError } from "./AppLogger";
 
 
@@ -7,21 +7,28 @@ GoogleSignin.configure({
 });
 
 
+export function IsSignedIn() : boolean {
+    return (GoogleSignin.hasPreviousSignIn() && GoogleSignin.getCurrentUser() !== null);
 
+}
 
-export async function SignIn() {
+export async function SignIn() : Promise<boolean> {
     
     logEvent("google.signin");
 
     try {
 
         await GoogleSignin.hasPlayServices();
-
-        await GoogleSignin.signIn();
         
+        const Res = await GoogleSignin.signIn();
+
+        return isSuccessResponse(Res);
+
           
     } catch ( error ) {
         logError("Google sign-in or Drive request failed:", error);
+
+        return false;
     }
 }
 

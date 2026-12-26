@@ -6,7 +6,7 @@ import { AllowedMusicExtensions } from './NameFilter';
 
 const FileSystemMap = new File(Paths.document, "MusicFolderQueues.json");
 
-const RootFolderFile = new File(Paths.document, "RootMusicFolder");
+const RootFolderFile = new File(Paths.document, "RootMusicFolder.txt");
 
 interface FileSystemContent {
     URI: string;

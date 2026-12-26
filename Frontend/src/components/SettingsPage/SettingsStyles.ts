@@ -6,6 +6,7 @@ export const Styles = StyleSheet.create({
     flex: 1,
     padding: 20,
     backgroundColor: Colors.background,
+    gap: 10,
   },
   SettingsButton: {
     minHeight: 48,
@@ -26,9 +27,6 @@ export const Styles = StyleSheet.create({
     height: 24,
 
     objectFit: "contain",
-  },
-  QueueButton: {
-    marginTop: 12,
   },
   QueueButtonLabel: {
     flex: 1,

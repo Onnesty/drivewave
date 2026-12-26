@@ -39,6 +39,29 @@ export const Styles = StyleSheet.create({
         flex: 1,
     },
 
+    SetRootFolderContainer : {
+        
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+
+        backgroundColor: Colors.drawerBackground,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+
+    SetRootFolderImage : {
+        width: 24,
+        height: 24,
+        objectFit: "contain",
+    },
+    SetRootFolderText : {
+        color: Colors.text,
+        fontFamily: Fonts.text,
+        fontSize: 16,
+    },
+
     EmptyText: {
         color: Colors.text,
         fontFamily: Fonts.text,

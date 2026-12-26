@@ -9,6 +9,7 @@ import { logError, logEvent } from "@services/AppLogger";
 import { Styles } from "./SettingsStyles";
 import { FilterMusicName } from "@services/NameFilter";
 import { MusicPlayerContext } from "@app/_layout";
+import { UnsetDriveRootFolderID } from "@services/GoogleDrive";
 
 function ReadQueueSections() {
   const Sections = Object.entries(GetFileSystemMap()).map( ([FolderURI, Tracks]) => {
@@ -81,7 +82,7 @@ export default function SettingsPage() {
     return () => Fade.stop();
   }, [Toast, ToastOpacity]);
 
-  function HandleResetMusicFolder() {
+  const HandleResetMusicFolder = () => {
     try {
       ResetMusicFolder();
       if (QueuesExpanded) SetQueueSections([]);
@@ -97,7 +98,14 @@ export default function SettingsPage() {
     }
   }
 
-  function ToggleMusicQueues() {
+  const HandleResetDriveFolder = () => {
+    
+    UnsetDriveRootFolderID();
+    SetToast({ Message: "Reset Drive Root Folder" });
+      
+  }
+
+  const ToggleMusicQueues = () => {
     logEvent('settings.queueListToggled', { expanded: !QueuesExpanded });
     if (QueuesExpanded) {
       SetQueueSections(null);
@@ -114,7 +122,7 @@ export default function SettingsPage() {
     }
   }
 
-  function ToggleQueueFolder(FolderURI: string) {
+  const ToggleQueueFolder = (FolderURI: string) => {
     logEvent('settings.queueFolderToggled', { expanded: !ExpandedFolders.has(FolderURI) });
     SetExpandedFolders((Current) => {
       const Next = new Set(Current);
@@ -141,9 +149,18 @@ export default function SettingsPage() {
 
       <Pressable
         accessibilityRole="button"
+        onPress={HandleResetDriveFolder}
+        style={({ pressed: Pressed }) => [Styles.SettingsButton, Pressed && Styles.Pressed]}
+      >
+        <Image source={require("@assets/Images/Reset.png")} style={Styles.SettingsIcon} />
+        <Text style={Styles.ButtonText}>Reset Drive Root Folder</Text>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
         accessibilityState={{ expanded: QueuesExpanded }}
         onPress={ToggleMusicQueues}
-        style={({ pressed: Pressed }) => [Styles.SettingsButton, Styles.QueueButton, Pressed && Styles.Pressed]}
+        style={({ pressed: Pressed }) => [Styles.SettingsButton, Pressed && Styles.Pressed]}
       >
         <Image source={require("@assets/Images/MusicFolder.png")} style={Styles.SettingsIcon} />
         <Text style={[Styles.ButtonText, Styles.QueueButtonLabel]}>Music Queues</Text>
