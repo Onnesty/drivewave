@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { ENABLE_APP_LOGGING, logEvent } from './AppLogger';
 import { AllowedMusicExtensions } from './NameFilter';
+import type { FileSystemContent, FileSystemMapStruct } from '@app-types/FileManagerTypes';
 
 
 
@@ -8,14 +9,7 @@ const FileSystemMap = new File(Paths.document, "MusicFolderQueues.json");
 
 const RootFolderFile = new File(Paths.document, "RootMusicFolder.txt");
 
-interface FileSystemContent {
-    URI: string;
-    Points: number; 
-}
-
-type FileSystemMapStruct = Record<string, FileSystemContent[]>;
-
-function FolderContentLogger(Folder : Directory, Map: FileSystemMapStruct) : void {
+function FolderContentLogger(Folder : Directory, Map: FileSystemMapStruct) : void { // Recursive BFS algorithm to log every file in the chosen root music folder 
 
     const ScanStart = ENABLE_APP_LOGGING ? performance.now() : 0;
     const Files = Folder.list();

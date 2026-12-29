@@ -3,15 +3,7 @@ import type { AudioStatus } from 'expo-audio';
 import { Colors } from '@theme/Theme';
 import { Styles } from './TrackPlayerStyles';
 import { FilterMusicName } from '@services/NameFilter';
-
-interface TrackPlayerProps {
-  trackName: string;
-  status: Pick<AudioStatus, 'duration' | 'currentTime' | 'error' | 'playing'>;
-  onStop: () => void;
-  onTogglePlayback: () => void;
-  onSeek: (seconds: number) => void;
-  onNextTrack: () => void;
-}
+import type { TrackPlayerProps } from '@app-types/FileDisplayTypes';
 
 function FormatPlaybackTime(Seconds: number) {
   const WholeSeconds = Math.floor(Seconds);

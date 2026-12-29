@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from "@theme/Theme";
 import { Styles } from "./DrivePageStyles";
 
-import { ConnectToDrive, DriveFolderData, GetDriveFiles, SetDriveRootFolderID, GetDriveRootFolderID, IsDriveRootFolderSet } from "@services/GoogleDrive";
+import { ConnectToDrive, GetDriveFiles, SetDriveRootFolderID, GetDriveRootFolderID, IsDriveRootFolderSet } from "@services/GoogleDrive";
+import type { DriveFolderData } from '@app-types/GoogleDriveTypes';
 import { SignIn, IsSignedIn } from "@services/GoogleAuth";
 import { FilterMusicName } from "@services/NameFilter";
 import { logEvent, logError } from "@services/AppLogger";
@@ -73,7 +74,11 @@ export default function DrivePage() {
        
     };
 
-    const HandleSetRootFolder = () => {
+    const HandleSetRootFolder = () => { // This also triggers the drive sync since a root folder is defined 
+        
+
+        SetEntries(undefined); // Toggle the skeleton loader
+        
         SetDriveRootFolderID(CurrentFolderID);
         SetIsRootFolderSet(true);
         SetFolderPath([CurrentFolderID]);

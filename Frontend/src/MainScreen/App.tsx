@@ -144,7 +144,8 @@ export default function App() {
     if (!Track || !FolderURI) return;
 
     logEvent('playback.nextTrack');
-    IncrementToMusicPoints(FolderURI, Track.uri);
+
+    IncrementToMusicPoints(FolderURI, Track.uri);  
 
     const NextTrack = GetNextMusic(FolderURI);
 

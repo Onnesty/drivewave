@@ -24,7 +24,8 @@ import { Onest_800ExtraBold } from '@expo-google-fonts/onest/800ExtraBold';
 import { Image, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { LogBox } from 'react-native';
-import { useMusicPlayer, type MusicPlayerContextStruct } from '@services/AudioManager';
+import { useMusicPlayer } from '@services/AudioManager';
+import type { MusicPlayerContextStruct } from '@app-types/AudioManagerTypes';
 
 
 // Hides all yellow warnings and red error banners on the device screen for Expo Go

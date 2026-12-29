@@ -4,17 +4,8 @@ import { Colors } from '@theme/Theme';
 import { Styles } from './FileDisplayStyles';
 
 import { FilterMusicName } from '@services/NameFilter';
+import type { FileDisplayProps } from '@app-types/FileDisplayTypes';
 
-
-interface FileDisplayProps {
-  Entries: (Directory | File)[];
-  FolderPath: readonly string[];
-  SearchQuery: string;
-  OnSearchChange: (query: string) => void;
-  OnEntrySelect: (entry: Directory | File) => void;
-  OnDelete : (FileObj : File) => void;
-  OnRandomPlay : () => void;
-}
 
 export default function FileDisplay({
   Entries: Entries,

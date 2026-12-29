@@ -3,10 +3,11 @@ import * as SecureStorage from "expo-secure-store"
 import { logEvent, logError } from "./AppLogger";
 import { AllowedMusicExtensions } from "./NameFilter";
 import { Directory, File, Paths } from 'expo-file-system';
+import type { DriveDataStruct, DriveFolderData } from '@app-types/GoogleDriveTypes';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
 
 const GOOGLE_TOKEN_KEY = "GoogleAccessToken";
 
@@ -69,25 +70,6 @@ export async function SaveToken(Key : string, Value : string) : Promise <void> {
 
 export async function GetToken(Key : string) : Promise<string | null> {
     return await SecureStorage.getItemAsync(Key);
-}
-
-
-interface DriveDataStruct {
-
-    id : string,
-    name : string,
-    mimeType : string,
-    modifiedTime : string,
-
-}
-
-
-
-export interface DriveFolderData {
-    
-    ID : string,
-    Name : string,
-    Type : "Folder" | "Music",
 }
 
 
@@ -207,4 +189,19 @@ export async function GetDriveFiles(FolderID : string) : Promise<DriveFolderData
 
     
 
+}
+
+
+
+
+export async function DeleteFile() {
+
+}
+
+export async function UploadFile() {
+
+}
+
+export async function DownloadFile() {
+    
 }

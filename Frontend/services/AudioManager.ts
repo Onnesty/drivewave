@@ -3,16 +3,8 @@ import { File } from 'expo-file-system';
 import { useState, useEffect } from 'react';
 import { logError, logEvent } from './AppLogger';
 import { type AudioStatus } from 'expo-audio';
-
-export interface MusicPlayerContextStruct {
-  Track : File | null,
-  Status : AudioStatus, 
-  StopTrack : () => void, 
-  PlayTrack : (MusicFile: File) => void, 
-  TogglePlayback : () => void, 
-  SeekBy : (Seconds: number) => Promise<void>
-  
-}
+import type { MusicPlayerContextStruct } from '@app-types/AudioManagerTypes';
+export type { MusicPlayerContextStruct } from '@app-types/AudioManagerTypes';
 
 export function useMusicPlayer() {
 
